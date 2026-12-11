@@ -4,14 +4,13 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDateTime;
+
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
 public class HealthResponse {
-    private String serviceName;
-    private String serviceDescription;
-    private String status;
-
-
-    // hello hiiiii
+    private String serviceStatus;
+    private String dbStatus;
+    private LocalDateTime timestamp;
 }
