@@ -1,0 +1,31 @@
+package in.copycode.gatekeeper.management.dto.responseDto;
+
+import in.copycode.gatekeeper.management.entity.Organization;
+import in.copycode.gatekeeper.management.entity.OrganizationStatus;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.LocalDateTime;
+
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
+public class OrganizationResponse {
+
+    private Long id;
+    private String name;
+    private String slug;
+    private OrganizationStatus status;
+    private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
+
+    public static OrganizationResponse from(Organization organization) {
+        return new OrganizationResponse(organization.getId(),
+                organization.getName(),
+                organization.getSlug(),
+                organization.getStatus(),
+                organization.getCreatedAt(),
+                organization.getUpdatedAt());
+    }
+}

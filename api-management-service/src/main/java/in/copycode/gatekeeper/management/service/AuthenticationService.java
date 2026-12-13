@@ -6,7 +6,7 @@ import in.copycode.gatekeeper.management.entity.ManagementUser;
 import in.copycode.gatekeeper.management.entity.OrganizationStatus;
 import in.copycode.gatekeeper.management.exception.ApiException;
 import in.copycode.gatekeeper.management.repository.ManagementUserRepository;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -20,7 +20,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 
 @Service
-@RequiredArgsConstructor
 public class AuthenticationService {
 
     private final ManagementUserRepository managementUserRepository;
@@ -28,20 +27,20 @@ public class AuthenticationService {
     private final JwtEncoder jwtEncoder;
     private final long expirationSeconds;
 
-//    public AuthenticationService(ManagementUserRepository managementUserRepository,
-//                                 PasswordEncoder passwordEncoder, JwtEncoder jwtEncoder,
-//                                 @Value("${security.jwt.expiration-seconds}") long expirationSeconds) {
-//        this.managementUserRepository = managementUserRepository;
-//        this.passwordEncoder = passwordEncoder;
-//        this.jwtEncoder = jwtEncoder;
-//        this.expirationSeconds = expirationSeconds;
-//    }
+    public AuthenticationService(ManagementUserRepository managementUserRepository,
+                                 PasswordEncoder passwordEncoder, JwtEncoder jwtEncoder,
+                                 @Value("${security.jwt.expiration-seconds}") long expirationSeconds) {
+        this.managementUserRepository = managementUserRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.jwtEncoder = jwtEncoder;
+        this.expirationSeconds = expirationSeconds;
+    }
 
     @Transactional(readOnly = true)
     public LoginResponse login(LoginRequest request) {
 
         ManagementUser user = managementUserRepository.findByUsername(request.getUsername())
-                .orElseThrow(() -> invalidCredentials());
+                .orElseThrow(this::invalidCredentials);
 
         if(!user.isEnabled() || !passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
             throw invalidCredentials();

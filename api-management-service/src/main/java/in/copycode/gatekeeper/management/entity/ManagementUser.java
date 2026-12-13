@@ -28,7 +28,7 @@ public class ManagementUser {
 
     private String username;
     private String passwordHash;
-    private String enabled;
+    private boolean Enabled;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }
