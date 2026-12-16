@@ -3,6 +3,7 @@ package in.copycode.gatekeeper.management.service;
 import in.copycode.gatekeeper.management.dto.requestDto.OrganizationRequest;
 import in.copycode.gatekeeper.management.dto.requestDto.OrganizationStatusRequest;
 import in.copycode.gatekeeper.management.dto.requestDto.TenantAdminRequest;
+import in.copycode.gatekeeper.management.dto.requestDto.TenantOrganizationRequest;
 import in.copycode.gatekeeper.management.dto.responseDto.OrganizationResponse;
 import in.copycode.gatekeeper.management.dto.responseDto.TenantAdminResponse;
 import in.copycode.gatekeeper.management.entity.ManagementUser;
@@ -29,18 +30,22 @@ public class OrganizationService {
     private final ManagementUserRepository managementUserRepository;
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
+    private final TenantContext tenantContext;
 
     public OrganizationService(OrganizationRepository organizationRepository,
                                ManagementUserRepository managementUserRepository,
-                               RoleRepository roleRepository, PasswordEncoder passwordEncoder) {
+                               RoleRepository roleRepository, PasswordEncoder passwordEncoder,
+                               TenantContext tenantContext) {
         this.organizationRepository = organizationRepository;
         this.managementUserRepository = managementUserRepository;
         this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
+        this.tenantContext = tenantContext;
     }
 
-    // method for organization
+    // crud operations for organization
     //--------------------------
+
     // Create or add a new organization
     @Transactional
     public OrganizationResponse create(OrganizationRequest request) {
@@ -119,8 +124,9 @@ public class OrganizationService {
     }
 
 
-    // method for tenant admin
+    // crud operations for tenant admin
     //--------------------------
+
     // create tenant admin
     @Transactional
     public TenantAdminResponse createTenantAdmin(Long organizationId, TenantAdminRequest request){
@@ -220,4 +226,33 @@ public class OrganizationService {
             }
         }
     }
+
+
+    // methods for tenant admin to perform on its organization
+    //----------------------------------------------------------
+
+    // get tenant organization
+    @Transactional(readOnly = true)
+    public OrganizationResponse getOwnOrganization() {
+        return OrganizationResponse.from(tenantContext.getOrganization());
+    }
+
+    // update tenant organization
+    @Transactional
+    public OrganizationResponse updateOwnOrganization(TenantOrganizationRequest request) {
+        long startedAt = System.nanoTime();
+
+        Organization organization = tenantContext.getOrganization();
+
+        if(!organization.getName().equals(request.getName())
+           && organizationRepository.existsByNameIgnoreCase(request.getName())) {
+            throw new ApiException(HttpStatus.CONFLICT, "Organization name already exists");
+        }
+
+        organization.setName(request.getName());
+        organization.setUpdatedAt(LocalDateTime.now());
+
+        return OrganizationResponse.from(organization);
+    }
+
 }
