@@ -2,9 +2,10 @@ package in.copycode.gatekeeper.management.dto.responseDto;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-@Data
+@Getter
 @AllArgsConstructor
 public class LoginResponse {
     private String token;

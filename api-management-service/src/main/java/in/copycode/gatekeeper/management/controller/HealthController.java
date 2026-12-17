@@ -13,14 +13,13 @@ import java.time.LocalDateTime;
 
 @RestController
 @RequestMapping("/health")
-@RequiredArgsConstructor
 public class HealthController {
 
     public final HealthService healthService;
 
-//    public HealthController(HealthService healthService) {
-//        this.healthService = healthService;
-//    }
+    public HealthController(HealthService healthService) {
+        this.healthService = healthService;
+    }
 
     @GetMapping
     public ResponseEntity<HealthResponse> health() {

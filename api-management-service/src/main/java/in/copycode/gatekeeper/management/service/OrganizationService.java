@@ -31,22 +31,20 @@ public class OrganizationService {
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
     private final TenantContext tenantContext;
+    private final AuditService auditService;
 
     public OrganizationService(OrganizationRepository organizationRepository,
-                               ManagementUserRepository managementUserRepository,
-                               RoleRepository roleRepository, PasswordEncoder passwordEncoder,
-                               TenantContext tenantContext) {
+                               ManagementUserRepository managementUserRepository, RoleRepository roleRepository,
+                               PasswordEncoder passwordEncoder, TenantContext tenantContext,
+                               AuditService auditService) {
         this.organizationRepository = organizationRepository;
         this.managementUserRepository = managementUserRepository;
         this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
         this.tenantContext = tenantContext;
+        this.auditService = auditService;
     }
 
-    // crud operations for organization
-    //--------------------------
-
-    // Create or add a new organization
     @Transactional
     public OrganizationResponse create(OrganizationRequest request) {
         long startedAt = System.nanoTime();
@@ -62,74 +60,80 @@ public class OrganizationService {
 
         organizationRepository.save(organization);
 
+        auditService.record(organization, "CREATE_ORGANIZATION", "ORGANIZATION",
+                organization.getId().toString(), startedAt,
+                "Organization created in PENDING status");
+
         return OrganizationResponse.from(organization);
     }
 
-    // find all organization
     @Transactional(readOnly = true)
-    public List<OrganizationResponse> findAll(){
-        List<OrganizationResponse> organizationResponses = new ArrayList<>();
-        for(Organization organization : organizationRepository.findAllByStatusNot(OrganizationStatus.DELETED)) {
-            organizationResponses.add(OrganizationResponse.from(organization));
+    public List<OrganizationResponse> findAll() {
+        List<OrganizationResponse> response = new ArrayList<OrganizationResponse>();
+
+        for(Organization organization :
+                organizationRepository.findAllByStatusNot(OrganizationStatus.DELETED)) {
+            response.add(OrganizationResponse.from(organization));
         }
-        return organizationResponses;
+        return response;
     }
 
-    // find one organization
     @Transactional(readOnly = true)
     public OrganizationResponse findById(Long id) {
         return OrganizationResponse.from(getOrganization(id));
     }
 
-    // update an organization
     @Transactional
     public OrganizationResponse update(Long id, OrganizationRequest request) {
         long startedAt = System.nanoTime();
         Organization organization = getOrganization(id);
-
         checkUnique(request.getName(), request.getSlug(), id);
-
         organization.setName(request.getName());
         organization.setSlug(request.getSlug());
-        organization.setStatus(OrganizationStatus.PENDING);
         organization.setUpdatedAt(LocalDateTime.now());
+
+        auditService.record(organization, "UPDATE_ORGANIZATION",
+                "ORGANIZATION", id.toString(), startedAt,
+                "Organization name and slug updated");
 
         return OrganizationResponse.from(organization);
     }
 
-    // update organization status
     @Transactional
     public OrganizationResponse changeStatus(Long id, OrganizationStatusRequest request) {
+
         long startedAt = System.nanoTime();
         Organization organization = getOrganization(id);
 
-        if(request.getOrganizationStatus().equals(OrganizationStatus.DELETED)) {
+        if(request.getStatus() == OrganizationStatus.DELETED) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Use DELETE to soft-delete an organization");
         }
 
-        organization.setStatus(request.getOrganizationStatus());
+        organization.setStatus(request.getStatus());
         organization.setUpdatedAt(LocalDateTime.now());
+        auditService.record(organization, "CHANGE_ORGANIZATION_STATUS",
+                "ORGANIZATION", id.toString(),
+                startedAt, "Status changed to " + request.getStatus());
 
         return OrganizationResponse.from(organization);
     }
 
-    // delete organization
     @Transactional
     public void delete(Long id) {
         long startedAt = System.nanoTime();
+
         Organization organization = getOrganization(id);
         organization.setStatus(OrganizationStatus.DELETED);
         organization.setDeletedAt(LocalDateTime.now());
         organization.setUpdatedAt(LocalDateTime.now());
+
+        auditService.record(organization, "DELETE_ORGANIZATION",
+                "ORGANIZATION", id.toString(), startedAt,
+                "Organization soft-deleted");
     }
 
-
-    // crud operations for tenant admin
-    //--------------------------
-
-    // create tenant admin
     @Transactional
-    public TenantAdminResponse createTenantAdmin(Long organizationId, TenantAdminRequest request){
+    public TenantAdminResponse createTenantAdmin(Long organizationId, TenantAdminRequest request) {
         long startedAt = System.nanoTime();
         Organization organization = getOrganization(organizationId);
 
@@ -137,7 +141,7 @@ public class OrganizationService {
             throw new ApiException(HttpStatus.CONFLICT, "This organization already has a tenant administrator");
         }
 
-        if(managementUserRepository.existsByUsername(request.getUsername())){
+        if(managementUserRepository.existsByUsername(request.getUsername())) {
             throw new ApiException(HttpStatus.CONFLICT, "Username already exists");
         }
 
@@ -155,16 +159,18 @@ public class OrganizationService {
         user.setUpdatedAt(LocalDateTime.now());
         managementUserRepository.save(user);
 
+        auditService.record(organization, "CREATE_TENANT_ADMIN",
+                "MANAGEMENT_USER", user.getId().toString(),
+                startedAt, "Tenant administrator created");
+
         return TenantAdminResponse.from(user);
     }
 
-    // get tenant admin
     @Transactional(readOnly = true)
     public TenantAdminResponse getTenantAdmin(Long organizationId) {
         return TenantAdminResponse.from(getTenantAdminEntity(organizationId));
     }
 
-    // update tenant admin
     @Transactional
     public TenantAdminResponse updateTenantAdmin(Long organizationId, TenantAdminRequest request) {
         long startedAt = System.nanoTime();
@@ -180,26 +186,50 @@ public class OrganizationService {
         user.setEnabled(request.isEnabled());
         user.setUpdatedAt(LocalDateTime.now());
 
+        auditService.record(user.getOrganization(), "UPDATE_TENANT_ADMIN",
+                "MANAGEMENT_USER", user.getId().toString(), startedAt,
+                "Tenant administrator updated");
+
         return TenantAdminResponse.from(user);
     }
 
-    // delete tenant admin
     @Transactional
     public void deleteTenantAdmin(Long organizationId) {
         long startedAt = System.nanoTime();
 
         ManagementUser user = getTenantAdminEntity(organizationId);
 
+        auditService.record(user.getOrganization(), "DELETE_TENANT_ADMIN",
+                "MANAGEMENT_USER", user.getId().toString(), startedAt,
+                "Tenant administrator deleted");
+
         managementUserRepository.delete(user);
     }
 
+    @Transactional(readOnly = true)
+    public OrganizationResponse getOwnOrganization() {
+        return OrganizationResponse.from(tenantContext.getOrganization());
+    }
 
+    @Transactional
+    public OrganizationResponse updateOwnOrganization(TenantOrganizationRequest request) {
+        long startedAt = System.nanoTime();
 
+        Organization organization = tenantContext.getOrganization();
 
-    private ManagementUser getTenantAdminEntity(Long organizationId) {
-        getOrganization(organizationId);
-        return managementUserRepository.findByOrganizationId(organizationId)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Tenant administrator not found"));
+        if(!organization.getName().equalsIgnoreCase(request.getName())
+                && organizationRepository.existsByNameIgnoreCase(request.getName())) {
+            throw new ApiException(HttpStatus.CONFLICT, "Organization name already exists");
+        }
+
+        organization.setName(request.getName());
+        organization.setUpdatedAt(LocalDateTime.now());
+
+        auditService.record(organization, "UPDATE_OWN_ORGANIZATION",
+                "ORGANIZATION", organization.getId().toString(), startedAt,
+                "Tenant updated its organization name");
+
+        return OrganizationResponse.from(organization);
     }
 
     private Organization getOrganization(Long id) {
@@ -207,10 +237,16 @@ public class OrganizationService {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Organization not found"));
     }
 
+    private ManagementUser getTenantAdminEntity(Long organizationId) {
+        getOrganization(organizationId);
+        return managementUserRepository.findByOrganizationId(organizationId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Tenant administrator not found"));
+    }
+
     private void checkUnique(String name, String slug, Long currentId) {
-        if(organizationRepository.existsByNameIgnoreCase(name)){
-            Organization current = currentId == null ? null
-                    : organizationRepository.findById(currentId).orElse(null);
+        if(organizationRepository.existsByNameIgnoreCase(name)) {
+            Organization current = currentId == null ?
+                    null : organizationRepository.findById(currentId).orElse(null);
 
             if(current == null || !current.getName().equalsIgnoreCase(name)) {
                 throw new ApiException(HttpStatus.CONFLICT, "Organization name already exists");
@@ -226,33 +262,4 @@ public class OrganizationService {
             }
         }
     }
-
-
-    // methods for tenant admin to perform on its organization
-    //----------------------------------------------------------
-
-    // get tenant organization
-    @Transactional(readOnly = true)
-    public OrganizationResponse getOwnOrganization() {
-        return OrganizationResponse.from(tenantContext.getOrganization());
-    }
-
-    // update tenant organization
-    @Transactional
-    public OrganizationResponse updateOwnOrganization(TenantOrganizationRequest request) {
-        long startedAt = System.nanoTime();
-
-        Organization organization = tenantContext.getOrganization();
-
-        if(!organization.getName().equals(request.getName())
-           && organizationRepository.existsByNameIgnoreCase(request.getName())) {
-            throw new ApiException(HttpStatus.CONFLICT, "Organization name already exists");
-        }
-
-        organization.setName(request.getName());
-        organization.setUpdatedAt(LocalDateTime.now());
-
-        return OrganizationResponse.from(organization);
-    }
-
 }

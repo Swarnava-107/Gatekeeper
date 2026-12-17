@@ -3,9 +3,10 @@ package in.copycode.gatekeeper.management.dto.responseDto;
 import in.copycode.gatekeeper.management.entity.ManagementUser;
 import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-@Data
+@Getter
 @AllArgsConstructor
 public class TenantAdminResponse {
 

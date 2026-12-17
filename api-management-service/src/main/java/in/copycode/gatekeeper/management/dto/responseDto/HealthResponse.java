@@ -1,13 +1,12 @@
 package in.copycode.gatekeeper.management.dto.responseDto;
 
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
 
 import java.time.LocalDateTime;
 
-@Data
 @AllArgsConstructor
+@Getter
+@Setter
 public class HealthResponse {
     private String serviceStatus;
     private String dbStatus;

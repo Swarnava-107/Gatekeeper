@@ -4,11 +4,12 @@ import in.copycode.gatekeeper.management.entity.Organization;
 import in.copycode.gatekeeper.management.entity.OrganizationStatus;
 import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 
-@Data
+@Getter
 @AllArgsConstructor
 public class OrganizationResponse {
 
