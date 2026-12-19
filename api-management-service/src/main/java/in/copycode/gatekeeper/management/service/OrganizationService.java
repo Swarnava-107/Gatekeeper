@@ -10,6 +10,7 @@ import in.copycode.gatekeeper.management.entity.ManagementUser;
 import in.copycode.gatekeeper.management.entity.Organization;
 import in.copycode.gatekeeper.management.entity.OrganizationStatus;
 import in.copycode.gatekeeper.management.entity.Role;
+import in.copycode.gatekeeper.management.event.GatewayConfigurationEventService;
 import in.copycode.gatekeeper.management.exception.ApiException;
 import in.copycode.gatekeeper.management.repository.ManagementUserRepository;
 import in.copycode.gatekeeper.management.repository.OrganizationRepository;
@@ -32,17 +33,20 @@ public class OrganizationService {
     private final PasswordEncoder passwordEncoder;
     private final TenantContext tenantContext;
     private final AuditService auditService;
+    private final GatewayConfigurationEventService gatewayConfigurationEventService;
 
     public OrganizationService(OrganizationRepository organizationRepository,
                                ManagementUserRepository managementUserRepository, RoleRepository roleRepository,
                                PasswordEncoder passwordEncoder, TenantContext tenantContext,
-                               AuditService auditService) {
+                               AuditService auditService,
+                               GatewayConfigurationEventService gatewayConfigurationEventService) {
         this.organizationRepository = organizationRepository;
         this.managementUserRepository = managementUserRepository;
         this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
         this.tenantContext = tenantContext;
         this.auditService = auditService;
+        this.gatewayConfigurationEventService = gatewayConfigurationEventService;
     }
 
     @Transactional
@@ -96,6 +100,9 @@ public class OrganizationService {
                 "ORGANIZATION", id.toString(), startedAt,
                 "Organization name and slug updated");
 
+        gatewayConfigurationEventService.publish("ORGANIZATION_UPDATED", organization.getId(),
+                null, null);
+
         return OrganizationResponse.from(organization);
     }
 
@@ -115,6 +122,9 @@ public class OrganizationService {
                 "ORGANIZATION", id.toString(),
                 startedAt, "Status changed to " + request.getStatus());
 
+        gatewayConfigurationEventService.publish("ORGANIZATION_" + request.getStatus(), organization.getId(),
+                null, null);
+
         return OrganizationResponse.from(organization);
     }
 
@@ -130,6 +140,9 @@ public class OrganizationService {
         auditService.record(organization, "DELETE_ORGANIZATION",
                 "ORGANIZATION", id.toString(), startedAt,
                 "Organization soft-deleted");
+
+        gatewayConfigurationEventService.publish("ORGANIZATION_DELETED", organization.getId(),
+                null, null);
     }
 
     @Transactional
